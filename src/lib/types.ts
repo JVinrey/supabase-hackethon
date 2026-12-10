@@ -14,6 +14,8 @@ export interface Raffle {
   prize: string;
   total_numbers: number;
   price: number;
+  /** Present once migration 002 has run. */
+  image_url?: string | null;
   seed_hash: string;
   seed: string | null;
   drawn_pool: number[] | null;

@@ -7,6 +7,7 @@ const SIZES = [50, 100, 200, 500];
 export function HomePage() {
   const [name, setName] = useState("");
   const [prize, setPrize] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
   const [total, setTotal] = useState(100);
   const [price, setPrice] = useState("1");
   const [busy, setBusy] = useState(false);
@@ -17,12 +18,16 @@ export function HomePage() {
     setError(null);
     setBusy(true);
 
-    const { data, error: rpcError } = await supabase.rpc("create_raffle", {
+    const params: Record<string, unknown> = {
       p_name: name.trim(),
       p_prize: prize.trim(),
       p_total: total,
       p_price: Number(price) || 0,
-    });
+    };
+    // Only sent when filled, so the app also works before migration 002.
+    if (imageUrl.trim()) params.p_image_url = imageUrl.trim();
+
+    const { data, error: rpcError } = await supabase.rpc("create_raffle", params);
 
     setBusy(false);
     if (rpcError) {
@@ -38,15 +43,38 @@ export function HomePage() {
   return (
     <main className="shell">
       <header className="hero">
-        <h1>🎟️ Rifa Viva</h1>
+        <span className="brand">
+          <span className="brand-mark" aria-hidden="true">
+            🎟️
+          </span>
+          Rifa Viva
+        </span>
+        <h1>Rifas en vivo con sorteo verificable</h1>
         <p className="lead">
-          Rifas en vivo con sorteo verificable. Cada participante ve el tablero actualizarse al
-          instante y cualquiera puede comprobar que el sorteo fue justo.
+          Compartís un link, todos eligen sus números desde el celular y ven el tablero
+          actualizarse al instante. Cuando se sortea, cualquiera puede comprobar que fue limpio.
         </p>
+        <ul className="features" aria-label="Características">
+          <li>
+            <span className="dot" aria-hidden="true" />
+            Tablero en tiempo real
+          </li>
+          <li>
+            <span className="dot" aria-hidden="true" />
+            Sorteo de tres giros
+          </li>
+          <li>
+            <span className="dot" aria-hidden="true" />
+            Resultado verificable
+          </li>
+        </ul>
       </header>
 
-      <form className="card form" onSubmit={handleSubmit}>
-        <h2>Crear una rifa</h2>
+      <form className="panel form" onSubmit={handleSubmit}>
+        <div className="panel-head">
+          <h2>Crear una rifa</h2>
+          <p className="hint">Lista en diez segundos. Después solo compartís el link.</p>
+        </div>
 
         <label>
           Nombre de la rifa
@@ -70,6 +98,17 @@ export function HomePage() {
           />
         </label>
 
+        <label>
+          Foto del premio (link, opcional)
+          <input
+            type="url"
+            inputMode="url"
+            value={imageUrl}
+            onChange={(e) => setImageUrl(e.target.value)}
+            placeholder="https://…/foto.jpg"
+          />
+        </label>
+
         <div className="row">
           <label>
             Cantidad de números
@@ -83,28 +122,37 @@ export function HomePage() {
           </label>
 
           <label>
-            Precio por número (USD)
+            Valor del boleto (USD)
             <input
               type="number"
               min="0"
               step="0.5"
+              inputMode="decimal"
               value={price}
               onChange={(e) => setPrice(e.target.value)}
             />
           </label>
         </div>
 
-        {error && <p className="alert">{error}</p>}
+        {error && (
+          <p className="alert" role="alert">
+            {error}
+          </p>
+        )}
 
-        <button type="submit" className="primary" disabled={busy}>
+        <button type="submit" className="btn primary big" disabled={busy}>
           {busy ? "Creando…" : "Crear rifa"}
         </button>
 
         <p className="hint">
-          Al crear la rifa, Supabase genera una semilla secreta y publica su hash SHA-256. Esa es la
-          garantía de que el sorteo no se puede manipular.
+          Al crearla, la base de datos genera una semilla secreta y publica su hash SHA-256. Esa es
+          la garantía de que el sorteo no se puede manipular.
         </p>
       </form>
+
+      <footer className="footer">
+        <span className="made-with">Hecho con Supabase · Postgres · RLS · Realtime</span>
+      </footer>
     </main>
   );
 }

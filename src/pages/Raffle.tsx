@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { RealtimePostgresChangesPayload } from "@supabase/supabase-js";
 import { supabase, translateError } from "../lib/supabase";
 import { adminKeyFor, loadAlias, saveAlias } from "../lib/storage";
@@ -16,11 +16,14 @@ export function RafflePage({ raffleId }: RafflePageProps) {
   const [tickets, setTickets] = useState<Map<number, Ticket>>(new Map());
   const [viewers, setViewers] = useState(0);
   const [alias, setAlias] = useState(loadAlias);
-  const [selected, setSelected] = useState<number | null>(null);
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const [adminSelected, setAdminSelected] = useState<number | null>(null);
   const [highlighted, setHighlighted] = useState<number | null>(null);
   const [animateReveal, setAnimateReveal] = useState(false);
   const [drawing, setDrawing] = useState(false);
+  const [reserving, setReserving] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
 
@@ -33,6 +36,12 @@ export function RafflePage({ raffleId }: RafflePageProps) {
   useEffect(() => {
     raffleRef.current = raffle;
   }, [raffle]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const t = window.setTimeout(() => setNotice(null), 6000);
+    return () => window.clearTimeout(t);
+  }, [notice]);
 
   // Initial load
   useEffect(() => {
@@ -106,50 +115,80 @@ export function RafflePage({ raffleId }: RafflePageProps) {
     };
   }, [raffleId]);
 
-  async function handlePick(n: number) {
+  // Numbers picked on this device that are still free (someone else may have taken one).
+  const validPicked = useMemo(
+    () => Array.from(picked).filter((n) => !tickets.has(n)).sort((a, b) => a - b),
+    [picked, tickets],
+  );
+
+  function handlePick(n: number) {
     setError(null);
     if (!raffle || raffle.drawn_at) return;
 
     const ticket = tickets.get(n);
-    if (ticket && isAdmin) {
-      setSelected((current) => (current === n ? null : n));
-      return;
-    }
     if (ticket) {
-      setError("Ese número ya fue tomado.");
+      if (isAdmin) setAdminSelected((current) => (current === n ? null : n));
+      else setError("Ese número ya fue tomado.");
       return;
     }
 
+    setAdminSelected(null);
+    setPicked((prev) => {
+      const next = new Set(prev);
+      if (next.has(n)) next.delete(n);
+      else next.add(n);
+      return next;
+    });
+  }
+
+  async function confirmReserve() {
+    if (!raffle || validPicked.length === 0) return;
     const name = alias.trim();
     if (name.length === 0) {
-      setError("Escribe tu nombre antes de elegir un número.");
+      setError("Escribe tu nombre antes de apartar.");
       aliasInputRef.current?.focus();
       return;
     }
     saveAlias(name);
+    setReserving(true);
+    setError(null);
 
-    const { error: rpcError } = await supabase.rpc("reserve_ticket", {
-      p_raffle: raffle.id,
-      p_number: n,
-      p_alias: name,
-    });
-    if (rpcError) setError(translateError(rpcError.message));
+    const done: number[] = [];
+    const failed: string[] = [];
+    for (const n of validPicked) {
+      const { error: rpcError } = await supabase.rpc("reserve_ticket", {
+        p_raffle: raffle.id,
+        p_number: n,
+        p_alias: name,
+      });
+      if (rpcError) failed.push(`#${n}: ${translateError(rpcError.message)}`);
+      else done.push(n);
+    }
+
+    setReserving(false);
+    setPicked(new Set());
+    if (done.length > 0) {
+      setNotice(
+        `Apartaste ${done.map((n) => `#${n}`).join(", ")}. El organizador confirmará tu pago.`,
+      );
+    }
+    if (failed.length > 0) setError(failed.join(" · "));
   }
 
   async function handleAdminAction(status: "paid" | "reserved" | "free") {
-    if (!raffle || selected === null || !adminKey) return;
+    if (!raffle || adminSelected === null || !adminKey) return;
     setError(null);
     const { error: rpcError } = await supabase.rpc("set_ticket_status", {
       p_raffle: raffle.id,
       p_admin_key: adminKey,
-      p_number: selected,
+      p_number: adminSelected,
       p_status: status,
     });
     if (rpcError) {
       setError(translateError(rpcError.message));
       return;
     }
-    setSelected(null);
+    setAdminSelected(null);
   }
 
   async function handleDraw() {
@@ -192,7 +231,7 @@ export function RafflePage({ raffleId }: RafflePageProps) {
   if (notFound) {
     return (
       <main className="shell">
-        <div className="card alert">Esta rifa no existe.</div>
+        <div className="panel alert">Esta rifa no existe.</div>
         <a className="link" href="#/">
           Volver al inicio
         </a>
@@ -203,36 +242,90 @@ export function RafflePage({ raffleId }: RafflePageProps) {
   if (!raffle) {
     return (
       <main className="shell">
-        {error ? <div className="card alert">{error}</div> : <p className="hint">Cargando…</p>}
+        {error ? <div className="panel alert">{error}</div> : <p className="hint">Cargando…</p>}
       </main>
     );
   }
 
+  const total = raffle.total_numbers;
+  const takenCount = tickets.size;
   const paidCount = Array.from(tickets.values()).filter((t) => t.status === "paid").length;
+  const reservedCount = takenCount - paidCount;
+  const freeCount = total - takenCount;
+  const price = Number(raffle.price);
   const isDrawn = raffle.drawn_at !== null;
-  const selectedTicket = selected !== null ? tickets.get(selected) : undefined;
+  const adminTicket = adminSelected !== null ? tickets.get(adminSelected) : undefined;
+  const shareText = encodeURIComponent(
+    `🎟️ ${raffle.name} — premio: ${raffle.prize}. Elige tu número aquí: ${window.location.href}`,
+  );
 
   return (
-    <main className="shell">
-      <header className="card raffle-header">
-        <div>
-          <h1>{raffle.name}</h1>
-          <p className="prize">🎁 {raffle.prize}</p>
-          <p className="meta">
-            ${Number(raffle.price).toFixed(2)} por número · {tickets.size}/{raffle.total_numbers}{" "}
-            tomados · {paidCount} pagados
-          </p>
-        </div>
-        <div className="header-actions">
-          <span className="pill" title="Personas conectadas ahora">
-            👀 {viewers} viendo ahora
+    <main className={`shell ${validPicked.length > 0 && !isDrawn ? "has-cta" : ""}`}>
+      <header className="topbar">
+        <a className="brand" href="#/">
+          <span className="brand-mark" aria-hidden="true">
+            🎟️
           </span>
-          {isAdmin && <span className="pill admin">Organizador</span>}
-          <button type="button" className="ghost" onClick={copyLink}>
-            {copied ? "Copiado ✓" : "Copiar link"}
-          </button>
-        </div>
+          Rifa Viva
+        </a>
+        <span className="live" title="Personas conectadas ahora">
+          <span className="live-dot" aria-hidden="true" />
+          En vivo · {viewers} {viewers === 1 ? "persona" : "personas"}
+        </span>
       </header>
+
+      <section className="poster">
+        <div className="poster-media">
+          {raffle.image_url ? (
+            <img src={raffle.image_url} alt={`Premio: ${raffle.prize}`} loading="eager" />
+          ) : (
+            <div className="poster-placeholder" aria-hidden="true">
+              🎁
+            </div>
+          )}
+        </div>
+        <div className="poster-body">
+          <h1>{raffle.name}</h1>
+          <div className="prize-box">
+            <span className="prize-label">Premio</span>
+            <p className="prize-name">{raffle.prize}</p>
+          </div>
+          <div className="poster-meta">
+            <span className="pill price">
+              Valor del boleto <strong>${price.toFixed(2)}</strong>
+            </span>
+            {isAdmin && <span className="pill admin">Organizador</span>}
+          </div>
+          <div className="poster-actions">
+            <button type="button" className="btn ghost" onClick={copyLink}>
+              {copied ? "Link copiado ✓" : "Copiar link"}
+            </button>
+            <a
+              className="btn whatsapp"
+              href={`https://wa.me/?text=${shareText}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Compartir por WhatsApp
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <section className="panel progress" aria-label="Avance de la rifa">
+        <div className="progress-row">
+          <span>
+            <strong>{takenCount}</strong> de {total} números tomados
+          </span>
+          <span>
+            <strong>{paidCount}</strong> pagados
+          </span>
+        </div>
+        <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={takenCount}>
+          <div className="bar-taken" style={{ width: `${(takenCount / total) * 100}%` }} />
+          <div className="bar-paid" style={{ width: `${(paidCount / total) * 100}%` }} />
+        </div>
+      </section>
 
       {isDrawn && (
         <DrawReveal
@@ -244,7 +337,27 @@ export function RafflePage({ raffleId }: RafflePageProps) {
       )}
 
       {!isDrawn && (
-        <section className="card controls">
+        <section className="panel howto">
+          <ol className="steps">
+            <li>
+              <span className="step-n">1</span>
+              <span>
+                <strong>Toca los números</strong> que quieras jugar.
+              </span>
+            </li>
+            <li>
+              <span className="step-n">2</span>
+              <span>
+                Se marcan en <strong>verde</strong> al elegirlos.
+              </span>
+            </li>
+            <li>
+              <span className="step-n">3</span>
+              <span>
+                Toca <strong>Apartar ahora</strong> abajo.
+              </span>
+            </li>
+          </ol>
           <label className="alias">
             Tu nombre o apodo
             <input
@@ -253,62 +366,101 @@ export function RafflePage({ raffleId }: RafflePageProps) {
               value={alias}
               onChange={(e) => setAlias(e.target.value)}
               placeholder="Ana R."
+              autoComplete="nickname"
             />
           </label>
-          <p className="hint">Toca un número libre para reservarlo. Todos lo verán al instante.</p>
         </section>
       )}
 
-      {isAdmin && !isDrawn && selectedTicket && (
-        <section className="card admin-actions">
+      {isAdmin && !isDrawn && adminTicket && (
+        <section className="panel admin-actions" aria-live="polite">
           <p>
-            Número <strong>#{selectedTicket.number}</strong> · {selectedTicket.holder_alias} ·{" "}
-            {selectedTicket.status === "paid" ? "pagado" : "reservado"}
+            Número <strong>#{adminTicket.number}</strong> · {adminTicket.holder_alias} ·{" "}
+            {adminTicket.status === "paid" ? "pagado" : "apartado"}
           </p>
           <div className="row">
-            {selectedTicket.status === "reserved" ? (
-              <button type="button" className="primary" onClick={() => handleAdminAction("paid")}>
+            {adminTicket.status === "reserved" ? (
+              <button type="button" className="btn primary" onClick={() => handleAdminAction("paid")}>
                 Marcar pagado
               </button>
             ) : (
-              <button type="button" onClick={() => handleAdminAction("reserved")}>
-                Volver a reservado
+              <button type="button" className="btn" onClick={() => handleAdminAction("reserved")}>
+                Volver a apartado
               </button>
             )}
-            <button type="button" className="danger" onClick={() => handleAdminAction("free")}>
+            <button type="button" className="btn danger" onClick={() => handleAdminAction("free")}>
               Liberar
             </button>
-            <button type="button" className="ghost" onClick={() => setSelected(null)}>
+            <button type="button" className="btn ghost" onClick={() => setAdminSelected(null)}>
               Cancelar
             </button>
           </div>
         </section>
       )}
 
-      {error && <p className="alert">{error}</p>}
+      {notice && (
+        <p className="toast ok" role="status">
+          {notice}
+        </p>
+      )}
+      {error && (
+        <p className="alert" role="alert">
+          {error}
+        </p>
+      )}
 
-      <Board
-        total={raffle.total_numbers}
-        tickets={tickets}
-        highlighted={highlighted}
-        selected={selected}
-        myAlias={alias.trim()}
-        eliminated={isDrawn && !animateReveal ? raffle.eliminated : []}
-        winner={isDrawn && !animateReveal ? raffle.winner_number : null}
-        disabled={isDrawn}
-        onPick={handlePick}
-      />
+      <div className="legend" aria-label="Leyenda">
+        <span className="legend-item">
+          <span className="swatch free" aria-hidden="true">
+            1
+          </span>
+          Libre ({freeCount})
+        </span>
+        <span className="legend-item picked">
+          <span className="swatch picked" aria-hidden="true">
+            ✓
+          </span>
+          Tu elección ({validPicked.length})
+        </span>
+        <span className="legend-item reserved">
+          <span className="swatch reserved" aria-hidden="true">
+            1
+          </span>
+          Apartado ({reservedCount})
+        </span>
+        <span className="legend-item paid">
+          <span className="swatch paid" aria-hidden="true">
+            1
+          </span>
+          Pagado ({paidCount})
+        </span>
+      </div>
+
+      <section className="sheet">
+        <Board
+          total={total}
+          tickets={tickets}
+          picked={picked}
+          adminSelected={adminSelected}
+          highlighted={highlighted}
+          myAlias={alias.trim()}
+          eliminated={isDrawn && !animateReveal ? raffle.eliminated : []}
+          winner={isDrawn && !animateReveal ? raffle.winner_number : null}
+          disabled={isDrawn || reserving}
+          onPick={handlePick}
+        />
+      </section>
 
       {isAdmin && !isDrawn && (
-        <section className="card draw-panel">
+        <section className="panel draw-panel">
           <h2>🎰 Sorteo en vivo</h2>
           <p className="hint">
-            Dos números salen "al agua" y el tercero gana. Solo participan los números pagados.
-            Se necesitan al menos 3.
+            Dos números salen "al agua" y el tercero gana. Solo participan los números pagados. Se
+            necesitan al menos 3.
           </p>
           <button
             type="button"
-            className="primary big"
+            className="btn primary big"
             disabled={paidCount < 3 || drawing}
             onClick={handleDraw}
           >
@@ -323,7 +475,35 @@ export function RafflePage({ raffleId }: RafflePageProps) {
         <a className="link" href="#/">
           Crear otra rifa
         </a>
+        <span className="made-with">Hecho con Supabase · Postgres · RLS · Realtime</span>
       </footer>
+
+      {validPicked.length > 0 && !isDrawn && (
+        <div className="cta-wrap">
+          <div className="cta">
+            <div className="cta-info">
+              <span className="cta-label">
+                {validPicked.length} {validPicked.length === 1 ? "número" : "números"} ·{" "}
+                ${(validPicked.length * price).toFixed(2)}
+              </span>
+              <span className="cta-numbers">{validPicked.map((n) => `#${n}`).join("  ")}</span>
+            </div>
+            <div className="cta-actions">
+              <button
+                type="button"
+                className="btn ghost small"
+                onClick={() => setPicked(new Set())}
+                disabled={reserving}
+              >
+                Limpiar
+              </button>
+              <button type="button" className="btn cta-go" onClick={confirmReserve} disabled={reserving}>
+                {reserving ? "Apartando…" : "Apartar ahora"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

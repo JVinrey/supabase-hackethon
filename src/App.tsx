@@ -27,7 +27,7 @@ export function App() {
   if (!isConfigured) {
     return (
       <main className="shell">
-        <div className="card alert">
+        <div className="panel alert">
           Faltan las variables <code>VITE_SUPABASE_URL</code> y{" "}
           <code>VITE_SUPABASE_ANON_KEY</code> en <code>.env.local</code>.
         </div>

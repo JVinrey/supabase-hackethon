@@ -30,7 +30,7 @@ export function VerifyPanel({ raffle }: VerifyPanelProps) {
   }
 
   return (
-    <section className="card verify">
+    <section className="panel verify">
       <h2>🔍 Sorteo verificable</h2>
       <p className="hint">
         Al crear la rifa se publicó el hash de una semilla secreta. Al sortear, la semilla se
@@ -55,7 +55,7 @@ export function VerifyPanel({ raffle }: VerifyPanelProps) {
 
       <button
         type="button"
-        className="primary"
+        className="btn primary"
         onClick={verify}
         disabled={verdict.state === "checking"}
       >

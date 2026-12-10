@@ -50,14 +50,14 @@ export function DrawReveal({ raffle, animate, onHighlight, onFinished }: DrawRev
 
   if (step === 0) {
     return (
-      <section className="card reveal spinning" aria-live="polite">
+      <section className="panel reveal spinning" aria-live="polite">
         <p className="reveal-title">🎰 Girando…</p>
       </section>
     );
   }
 
   return (
-    <section className="card reveal" aria-live="polite">
+    <section className="panel reveal" aria-live="polite">
       {step >= 1 && (
         <p className="reveal-line splash">
           🌊 ¡Al agua! <strong>#{first}</strong>
