@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { supabase, translateError } from "../lib/supabase";
 import { saveAdminKey } from "../lib/storage";
+import { TopBar } from "../components/TopBar";
 
 const SIZES = [50, 100, 200, 500];
 
@@ -8,6 +9,8 @@ export function HomePage() {
   const [name, setName] = useState("");
   const [prize, setPrize] = useState("");
   const [imageUrl, setImageUrl] = useState("");
+  const [description, setDescription] = useState("");
+  const [organizerPhone, setOrganizerPhone] = useState("");
   const [total, setTotal] = useState(100);
   const [price, setPrice] = useState("1");
   const [busy, setBusy] = useState(false);
@@ -26,6 +29,8 @@ export function HomePage() {
     };
     // Only sent when filled, so the app also works before migration 002.
     if (imageUrl.trim()) params.p_image_url = imageUrl.trim();
+    if (description.trim()) params.p_description = description.trim();
+    if (organizerPhone.trim()) params.p_organizer_phone = organizerPhone.trim();
 
     const { data, error: rpcError } = await supabase.rpc("create_raffle", params);
 
@@ -42,13 +47,8 @@ export function HomePage() {
 
   return (
     <main className="shell">
+      <TopBar />
       <header className="hero">
-        <span className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            🎟️
-          </span>
-          Rifa Viva
-        </span>
         <h1>Rifas en vivo con sorteo verificable</h1>
         <p className="lead">
           Compartís un link, todos eligen sus números desde el celular y ven el tablero
@@ -99,6 +99,17 @@ export function HomePage() {
         </label>
 
         <label>
+          Descripción (opcional)
+          <textarea
+            rows={3}
+            maxLength={500}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Fecha del sorteo, cómo pagar, a quién ayuda…"
+          />
+        </label>
+
+        <label>
           Foto del premio (link, opcional)
           <input
             type="url"
@@ -106,6 +117,17 @@ export function HomePage() {
             value={imageUrl}
             onChange={(e) => setImageUrl(e.target.value)}
             placeholder="https://…/foto.jpg"
+          />
+        </label>
+
+        <label>
+          Tu WhatsApp (opcional, con código de país)
+          <input
+            type="tel"
+            inputMode="tel"
+            value={organizerPhone}
+            onChange={(e) => setOrganizerPhone(e.target.value)}
+            placeholder="593969635079"
           />
         </label>
 

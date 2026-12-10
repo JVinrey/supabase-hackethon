@@ -17,6 +17,11 @@ export function translateError(message: string): string {
     "raffle not found": "La rifa no existe.",
     "invalid admin key": "No tienes permiso de organizador en esta rifa.",
     "need at least 3 paid tickets to draw": "Se necesitan al menos 3 números pagados para sortear.",
+    "raffle finished": "La rifa está finalizada.",
   };
-  return known[message] ?? message;
+  if (known[message]) return known[message];
+  if (/Could not find the function|does not exist/i.test(message)) {
+    return "Falta aplicar la migración 002 en Supabase (supabase/migrations/002_organizer_features.sql).";
+  }
+  return message;
 }

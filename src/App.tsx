@@ -2,13 +2,25 @@ import { useEffect, useState } from "react";
 import { isConfigured } from "./lib/supabase";
 import { HomePage } from "./pages/Home";
 import { RafflePage } from "./pages/Raffle";
+import { AdminPage } from "./pages/Admin";
+import { EditRafflePage } from "./pages/EditRaffle";
 
-type Route = { page: "home" } | { page: "raffle"; id: string };
+type Route =
+  | { page: "home" }
+  | { page: "admin" }
+  | { page: "raffle"; id: string }
+  | { page: "edit"; id: string };
+
+const UUID = "[0-9a-f-]{36}";
 
 /** Hash routing keeps the app a static SPA: no server rewrites needed on Vercel. */
 function parseHash(hash: string): Route {
-  const match = /^#\/r\/([0-9a-f-]{36})$/i.exec(hash);
-  return match ? { page: "raffle", id: match[1] } : { page: "home" };
+  if (/^#\/admin\/?$/i.test(hash)) return { page: "admin" };
+  const edit = new RegExp(`^#\\/r\\/(${UUID})\\/editar$`, "i").exec(hash);
+  if (edit) return { page: "edit", id: edit[1] };
+  const raffle = new RegExp(`^#\\/r\\/(${UUID})$`, "i").exec(hash);
+  if (raffle) return { page: "raffle", id: raffle[1] };
+  return { page: "home" };
 }
 
 function useHashRoute(): Route {
@@ -35,5 +47,14 @@ export function App() {
     );
   }
 
-  return route.page === "raffle" ? <RafflePage raffleId={route.id} /> : <HomePage />;
+  switch (route.page) {
+    case "raffle":
+      return <RafflePage raffleId={route.id} />;
+    case "edit":
+      return <EditRafflePage raffleId={route.id} />;
+    case "admin":
+      return <AdminPage />;
+    default:
+      return <HomePage />;
+  }
 }

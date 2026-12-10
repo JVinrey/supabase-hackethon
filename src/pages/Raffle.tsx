@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { RealtimePostgresChangesPayload } from "@supabase/supabase-js";
 import { supabase, translateError } from "../lib/supabase";
-import { adminKeyFor, loadAlias, saveAlias } from "../lib/storage";
+import { adminKeyFor, loadAlias, loadPhone, saveAlias, savePhone } from "../lib/storage";
 import type { DrawResult, Raffle, Ticket } from "../lib/types";
+import { whatsappLink } from "../lib/whatsapp";
 import { Board } from "../components/Board";
 import { DrawReveal } from "../components/DrawReveal";
 import { VerifyPanel } from "../components/VerifyPanel";
+import { NumberManager } from "../components/NumberManager";
+import { TopBar } from "../components/TopBar";
 
 interface RafflePageProps {
   raffleId: string;
@@ -16,9 +19,10 @@ export function RafflePage({ raffleId }: RafflePageProps) {
   const [tickets, setTickets] = useState<Map<number, Ticket>>(new Map());
   const [viewers, setViewers] = useState(0);
   const [alias, setAlias] = useState(loadAlias);
+  const [phone, setPhone] = useState(loadPhone);
   const [picked, setPicked] = useState<Set<number>>(new Set());
+  const [lastReserved, setLastReserved] = useState<number[]>([]);
   const [adminSelected, setAdminSelected] = useState<number | null>(null);
-  const [highlighted, setHighlighted] = useState<number | null>(null);
   const [animateReveal, setAnimateReveal] = useState(false);
   const [drawing, setDrawing] = useState(false);
   const [reserving, setReserving] = useState(false);
@@ -124,6 +128,7 @@ export function RafflePage({ raffleId }: RafflePageProps) {
   function handlePick(n: number) {
     setError(null);
     if (!raffle || raffle.drawn_at) return;
+    if (raffle.status === "finished" && !isAdmin) return;
 
     const ticket = tickets.get(n);
     if (ticket) {
@@ -150,17 +155,18 @@ export function RafflePage({ raffleId }: RafflePageProps) {
       return;
     }
     saveAlias(name);
+    const digits = phone.replace(/\D/g, "");
+    savePhone(digits);
     setReserving(true);
     setError(null);
 
     const done: number[] = [];
     const failed: string[] = [];
     for (const n of validPicked) {
-      const { error: rpcError } = await supabase.rpc("reserve_ticket", {
-        p_raffle: raffle.id,
-        p_number: n,
-        p_alias: name,
-      });
+      const params: Record<string, unknown> = { p_raffle: raffle.id, p_number: n, p_alias: name };
+      // Only sent when filled, so the app also works before migration 002.
+      if (digits) params.p_phone = digits;
+      const { error: rpcError } = await supabase.rpc("reserve_ticket", params);
       if (rpcError) failed.push(`#${n}: ${translateError(rpcError.message)}`);
       else done.push(n);
     }
@@ -168,6 +174,7 @@ export function RafflePage({ raffleId }: RafflePageProps) {
     setReserving(false);
     setPicked(new Set());
     if (done.length > 0) {
+      setLastReserved(done);
       setNotice(
         `Apartaste ${done.map((n) => `#${n}`).join(", ")}. El organizador confirmará tu pago.`,
       );
@@ -254,25 +261,29 @@ export function RafflePage({ raffleId }: RafflePageProps) {
   const freeCount = total - takenCount;
   const price = Number(raffle.price);
   const isDrawn = raffle.drawn_at !== null;
+  const isFinished = raffle.status === "finished";
+  const isClosed = isDrawn || isFinished;
   const adminTicket = adminSelected !== null ? tickets.get(adminSelected) : undefined;
-  const shareText = encodeURIComponent(
+  const shareLink = whatsappLink(
+    null,
     `🎟️ ${raffle.name} — premio: ${raffle.prize}. Elige tu número aquí: ${window.location.href}`,
   );
+  const organizerLink =
+    lastReserved.length > 0
+      ? whatsappLink(
+          raffle.organizer_phone,
+          `Hola, soy ${alias.trim()}. Aparté ${lastReserved.map((n) => `#${n}`).join(", ")} en "${raffle.name}" (total $${(lastReserved.length * price).toFixed(2)}). ¿Cómo te hago el pago?`,
+        )
+      : null;
 
   return (
-    <main className={`shell ${validPicked.length > 0 && !isDrawn ? "has-cta" : ""}`}>
-      <header className="topbar">
-        <a className="brand" href="#/">
-          <span className="brand-mark" aria-hidden="true">
-            🎟️
-          </span>
-          Rifa Viva
-        </a>
+    <main className={`shell ${validPicked.length > 0 && !isClosed ? "has-cta" : ""}`}>
+      <TopBar>
         <span className="live" title="Personas conectadas ahora">
           <span className="live-dot" aria-hidden="true" />
           En vivo · {viewers} {viewers === 1 ? "persona" : "personas"}
         </span>
-      </header>
+      </TopBar>
 
       <section className="poster">
         <div className="poster-media">
@@ -290,27 +301,35 @@ export function RafflePage({ raffleId }: RafflePageProps) {
             <span className="prize-label">Premio</span>
             <p className="prize-name">{raffle.prize}</p>
           </div>
+          {raffle.description && <p className="poster-desc">{raffle.description}</p>}
           <div className="poster-meta">
             <span className="pill price">
               Valor del boleto <strong>${price.toFixed(2)}</strong>
             </span>
+            {isFinished && !isDrawn && <span className="pill muted">Finalizada</span>}
             {isAdmin && <span className="pill admin">Organizador</span>}
           </div>
           <div className="poster-actions">
             <button type="button" className="btn ghost" onClick={copyLink}>
               {copied ? "Link copiado ✓" : "Copiar link"}
             </button>
-            <a
-              className="btn whatsapp"
-              href={`https://wa.me/?text=${shareText}`}
-              target="_blank"
-              rel="noreferrer"
-            >
+            <a className="btn whatsapp" href={shareLink} target="_blank" rel="noreferrer">
               Compartir por WhatsApp
             </a>
+            {isAdmin && (
+              <a className="btn ghost" href={`#/r/${raffle.id}/editar`}>
+                Editar rifa
+              </a>
+            )}
           </div>
         </div>
       </section>
+
+      {isFinished && !isDrawn && (
+        <p className="alert soft" role="status">
+          Esta rifa está finalizada: ya no se pueden apartar números.
+        </p>
+      )}
 
       <section className="panel progress" aria-label="Avance de la rifa">
         <div className="progress-row">
@@ -331,12 +350,11 @@ export function RafflePage({ raffleId }: RafflePageProps) {
         <DrawReveal
           raffle={raffle}
           animate={animateReveal}
-          onHighlight={setHighlighted}
           onFinished={() => setAnimateReveal(false)}
         />
       )}
 
-      {!isDrawn && (
+      {!isClosed && (
         <section className="panel howto">
           <ol className="steps">
             <li>
@@ -358,17 +376,31 @@ export function RafflePage({ raffleId }: RafflePageProps) {
               </span>
             </li>
           </ol>
-          <label className="alias">
-            Tu nombre o apodo
-            <input
-              ref={aliasInputRef}
-              maxLength={30}
-              value={alias}
-              onChange={(e) => setAlias(e.target.value)}
-              placeholder="Ana R."
-              autoComplete="nickname"
-            />
-          </label>
+          <div className="row">
+            <label className="alias">
+              Tu nombre o apodo
+              <input
+                ref={aliasInputRef}
+                maxLength={30}
+                value={alias}
+                onChange={(e) => setAlias(e.target.value)}
+                placeholder="Ana R."
+                autoComplete="nickname"
+              />
+            </label>
+            <label className="alias">
+              Tu WhatsApp (opcional, solo lo ve el organizador)
+              <input
+                type="tel"
+                inputMode="tel"
+                maxLength={20}
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="0969635079"
+                autoComplete="tel"
+              />
+            </label>
+          </div>
         </section>
       )}
 
@@ -399,9 +431,14 @@ export function RafflePage({ raffleId }: RafflePageProps) {
       )}
 
       {notice && (
-        <p className="toast ok" role="status">
-          {notice}
-        </p>
+        <div className="toast ok" role="status">
+          <p>{notice}</p>
+          {organizerLink && (
+            <a className="btn whatsapp small" href={organizerLink} target="_blank" rel="noreferrer">
+              {raffle.organizer_phone ? "Avisar al organizador por WhatsApp" : "Enviar por WhatsApp"}
+            </a>
+          )}
+        </div>
       )}
       {error && (
         <p className="alert" role="alert">
@@ -442,14 +479,24 @@ export function RafflePage({ raffleId }: RafflePageProps) {
           tickets={tickets}
           picked={picked}
           adminSelected={adminSelected}
-          highlighted={highlighted}
+          highlighted={null}
           myAlias={alias.trim()}
           eliminated={isDrawn && !animateReveal ? raffle.eliminated : []}
           winner={isDrawn && !animateReveal ? raffle.winner_number : null}
-          disabled={isDrawn || reserving}
+          disabled={isDrawn || reserving || (isFinished && !isAdmin)}
           onPick={handlePick}
         />
       </section>
+
+      {isAdmin && !isDrawn && adminKey && (
+        <NumberManager
+          raffleId={raffle.id}
+          adminKey={adminKey}
+          total={total}
+          tickets={tickets}
+          disabled={reserving}
+        />
+      )}
 
       {isAdmin && !isDrawn && (
         <section className="panel draw-panel">
@@ -478,7 +525,7 @@ export function RafflePage({ raffleId }: RafflePageProps) {
         <span className="made-with">Hecho con Supabase · Postgres · RLS · Realtime</span>
       </footer>
 
-      {validPicked.length > 0 && !isDrawn && (
+      {validPicked.length > 0 && !isClosed && (
         <div className="cta-wrap">
           <div className="cta">
             <div className="cta-info">
