@@ -33,6 +33,16 @@ export function RafflePage({ raffleId }: RafflePageProps) {
 
   const raffleRef = useRef<Raffle | null>(null);
   const aliasInputRef = useRef<HTMLInputElement>(null);
+  const revealRef = useRef<HTMLDivElement>(null);
+
+  // The draw button sits at the bottom; bring the wheel into view when it starts spinning.
+  useEffect(() => {
+    if (!animateReveal) return;
+    const t = window.setTimeout(() => {
+      revealRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 50);
+    return () => window.clearTimeout(t);
+  }, [animateReveal]);
 
   const adminKey = adminKeyFor(raffleId);
   const isAdmin = adminKey !== null;
@@ -347,11 +357,13 @@ export function RafflePage({ raffleId }: RafflePageProps) {
       </section>
 
       {isDrawn && (
-        <DrawReveal
-          raffle={raffle}
-          animate={animateReveal}
-          onFinished={() => setAnimateReveal(false)}
-        />
+        <div ref={revealRef} className="reveal-anchor">
+          <DrawReveal
+            raffle={raffle}
+            animate={animateReveal}
+            onFinished={() => setAnimateReveal(false)}
+          />
+        </div>
       )}
 
       {!isClosed && (

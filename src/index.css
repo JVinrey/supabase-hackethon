@@ -924,6 +924,10 @@ input::placeholder {
   border-color: rgba(250, 204, 21, 0.35);
 }
 
+.reveal-anchor {
+  scroll-margin-top: 0.75rem;
+}
+
 .reveal-lines {
   display: grid;
   gap: 0.25rem;
