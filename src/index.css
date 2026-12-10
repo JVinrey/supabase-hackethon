@@ -19,10 +19,88 @@
 
 body {
   margin: 0;
-  background: var(--bg);
+  min-height: 100vh;
+  background:
+    radial-gradient(900px 500px at 10% -10%, rgba(16, 185, 129, 0.22), transparent 60%),
+    radial-gradient(700px 400px at 100% 0%, rgba(59, 130, 246, 0.18), transparent 60%),
+    var(--bg);
   color: var(--text);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   line-height: 1.45;
+}
+
+.hero h1 {
+  font-size: clamp(2.2rem, 7vw, 3.4rem);
+  background: linear-gradient(90deg, #34d399, #60a5fa);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.card {
+  background: rgba(20, 26, 34, 0.75);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+
+.raffle-header {
+  border-color: rgba(16, 185, 129, 0.45);
+  background:
+    linear-gradient(135deg, rgba(16, 185, 129, 0.18), rgba(59, 130, 246, 0.12)),
+    rgba(20, 26, 34, 0.8);
+}
+
+.raffle-header h1 {
+  font-size: clamp(1.6rem, 5vw, 2.4rem);
+}
+
+.prize {
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: #fde68a;
+}
+
+.board {
+  padding: 10px;
+  border-radius: var(--radius);
+  background: rgba(20, 26, 34, 0.6);
+  border: 1px solid var(--border);
+  gap: 6px;
+}
+
+.num {
+  border-radius: 10px;
+  background: linear-gradient(180deg, #223042, #18202b);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.num.is-reserved {
+  background: linear-gradient(180deg, #92400e, #5a2a06);
+  color: #fff7ed;
+}
+
+.num.is-reserved .num-alias {
+  color: #fde68a;
+}
+
+.num.is-paid {
+  background: linear-gradient(180deg, #047857, #064e3b);
+  color: #ecfdf5;
+}
+
+.num.is-paid .num-alias {
+  color: #a7f3d0;
+}
+
+button.primary {
+  background: linear-gradient(90deg, #10b981, #059669);
+  color: #022c22;
+  box-shadow: 0 6px 18px rgba(16, 185, 129, 0.35);
+}
+
+button.big {
+  font-size: 1.25rem;
+  min-height: 64px;
 }
 
 h1,
