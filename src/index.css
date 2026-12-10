@@ -924,8 +924,46 @@ input::placeholder {
   border-color: rgba(250, 204, 21, 0.35);
 }
 
-.reveal.spinning .reveal-title {
-  animation: pulse 0.8s ease-in-out infinite;
+.reveal-lines {
+  display: grid;
+  gap: 0.25rem;
+  min-height: 1.5rem;
+}
+
+/* Roulette wheel */
+
+.wheel-wrap {
+  position: relative;
+  width: min(82vw, 380px);
+  margin: 0.25rem auto;
+}
+
+.wheel-pointer {
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  z-index: 2;
+  width: 0;
+  height: 0;
+  transform: translateX(-50%);
+  border-left: 14px solid transparent;
+  border-right: 14px solid transparent;
+  border-top: 26px solid #facc15;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.6));
+}
+
+.wheel {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow: 0 0 0 6px rgba(250, 204, 21, 0.15), 0 24px 50px rgba(0, 0, 0, 0.6);
+  will-change: transform;
+}
+
+.wheel svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .reveal-title {
@@ -1060,6 +1098,269 @@ input::placeholder {
   height: 0.5rem;
   border-radius: 50%;
   background: var(--emerald-2);
+}
+
+/* Navigation + page heads ------------------------------------------------------- */
+
+.topnav {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.navlink {
+  color: var(--text-2);
+  font-weight: 700;
+  font-size: 0.9rem;
+  text-decoration: none;
+  padding: 0.35rem 0.6rem;
+  border-radius: var(--radius-sm);
+}
+
+.navlink:hover {
+  background: rgba(148, 163, 184, 0.12);
+}
+
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.poster-desc {
+  color: var(--text-2);
+  font-size: 0.95rem;
+  white-space: pre-line;
+}
+
+.pill.muted {
+  color: var(--muted);
+}
+
+.alert.soft {
+  color: var(--text-2);
+  background: rgba(30, 41, 59, 0.7);
+  border-color: var(--border-strong);
+}
+
+.toast {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+
+textarea {
+  font: inherit;
+  color: var(--text);
+  background: rgba(2, 6, 23, 0.6);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: 0.65rem 0.8rem;
+  resize: vertical;
+}
+
+/* Badges + chips --------------------------------------------------------------- */
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 0.2rem 0.6rem;
+  font-size: 0.75rem;
+  font-weight: 800;
+  border: 1px solid var(--border-strong);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.badge.ok {
+  color: #a7f3d0;
+  border-color: rgba(16, 185, 129, 0.5);
+  background: rgba(16, 185, 129, 0.12);
+}
+
+.badge.warn {
+  color: var(--amber-2);
+  border-color: rgba(245, 158, 11, 0.5);
+  background: rgba(245, 158, 11, 0.12);
+}
+
+.badge.gold {
+  color: #111827;
+  background: #facc15;
+  border-color: #facc15;
+}
+
+.badge.muted {
+  color: var(--muted);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.chip {
+  min-height: 36px;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  background: rgba(30, 41, 59, 0.8);
+}
+
+.chip.on {
+  background: var(--emerald);
+  color: var(--emerald-ink);
+  border-color: var(--emerald-2);
+}
+
+/* Mis rifas ----------------------------------------------------------------------- */
+
+.raffle-grid {
+  display: grid;
+  gap: 0.9rem;
+}
+
+@media (min-width: 720px) {
+  .raffle-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.raffle-card {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.raffle-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.raffle-card-prize {
+  color: var(--amber-2);
+  font-weight: 700;
+}
+
+.raffle-card-winner {
+  font-weight: 800;
+}
+
+.empty {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+}
+
+/* Number manager ------------------------------------------------------------------ */
+
+.manager {
+  display: grid;
+  gap: 0.9rem;
+  border-color: rgba(59, 130, 246, 0.4);
+}
+
+.manager h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.manager-tools {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.assign {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.9rem;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(59, 130, 246, 0.5);
+  background: rgba(30, 58, 138, 0.18);
+}
+
+.ticket-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.ticket-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0.4rem 0.75rem;
+  align-items: center;
+  padding: 0.55rem 0.7rem;
+  border-radius: var(--radius-md);
+  background: rgba(2, 6, 23, 0.55);
+  border: 1px solid var(--border);
+}
+
+.ticket-row.paid {
+  border-color: rgba(16, 185, 129, 0.35);
+}
+
+.ticket-num {
+  font-weight: 900;
+  font-size: 1.05rem;
+}
+
+.ticket-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.5rem;
+  min-width: 0;
+  font-size: 0.92rem;
+}
+
+.ticket-phone {
+  color: #86efac;
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+.ticket-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+@media (min-width: 640px) {
+  .ticket-row {
+    grid-template-columns: auto 1fr auto auto;
+  }
+
+  .ticket-actions {
+    grid-column: auto;
+  }
+}
+
+.free-block {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.free-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  max-height: 160px;
+  overflow: auto;
+}
+
+.free-list .chip {
+  min-height: 32px;
+  padding: 0.2rem 0.6rem;
+  font-weight: 800;
 }
 
 /* Motion ----------------------------------------------------------------------- */
