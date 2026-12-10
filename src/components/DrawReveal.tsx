@@ -6,6 +6,8 @@ interface DrawRevealProps {
   /** True only on the device(s) that watched the draw happen live. */
   animate: boolean;
   onHighlight: (n: number | null) => void;
+  /** Called once the winner is on screen, so the board can mark the result. */
+  onFinished: () => void;
 }
 
 const SPIN_MS = 2500;
@@ -15,7 +17,7 @@ const STEP_MS = 1500;
  * Three-spin choreography: spin, "al agua" #1, "al agua" #2, winner.
  * Every connected device plays it when the raffles row flips to drawn.
  */
-export function DrawReveal({ raffle, animate, onHighlight }: DrawRevealProps) {
+export function DrawReveal({ raffle, animate, onHighlight, onFinished }: DrawRevealProps) {
   const [step, setStep] = useState(() => (animate ? 0 : 3));
 
   useEffect(() => {
@@ -30,7 +32,10 @@ export function DrawReveal({ raffle, animate, onHighlight }: DrawRevealProps) {
       setStep(1);
     }, SPIN_MS);
     const t2 = window.setTimeout(() => setStep(2), SPIN_MS + STEP_MS);
-    const t3 = window.setTimeout(() => setStep(3), SPIN_MS + STEP_MS * 2);
+    const t3 = window.setTimeout(() => {
+      setStep(3);
+      onFinished();
+    }, SPIN_MS + STEP_MS * 2);
     return () => {
       window.clearInterval(spin);
       window.clearTimeout(t1);

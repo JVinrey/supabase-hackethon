@@ -286,6 +286,10 @@ button.danger {
   pointer-events: none;
 }
 
+.num.is-mine {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
 .num.is-selected {
   outline: 3px solid #3b82f6;
   outline-offset: 1px;

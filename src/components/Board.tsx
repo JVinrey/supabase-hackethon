@@ -5,6 +5,8 @@ interface BoardProps {
   tickets: Map<number, Ticket>;
   highlighted: number | null;
   selected: number | null;
+  /** Numbers held under this alias get a "yours" marker on this device. */
+  myAlias: string;
   eliminated: number[];
   winner: number | null;
   disabled: boolean;
@@ -17,6 +19,7 @@ export function Board({
   tickets,
   highlighted,
   selected,
+  myAlias,
   eliminated,
   winner,
   disabled,
@@ -30,6 +33,7 @@ export function Board({
         const ticket = tickets.get(n);
         const classes = ["num"];
         if (ticket) classes.push(ticket.status === "paid" ? "is-paid" : "is-reserved");
+        if (ticket && myAlias && ticket.holder_alias === myAlias) classes.push("is-mine");
         if (highlighted === n) classes.push("is-highlighted");
         if (selected === n) classes.push("is-selected");
         if (eliminated.includes(n)) classes.push("is-eliminated");

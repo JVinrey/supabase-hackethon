@@ -235,7 +235,12 @@ export function RafflePage({ raffleId }: RafflePageProps) {
       </header>
 
       {isDrawn && (
-        <DrawReveal raffle={raffle} animate={animateReveal} onHighlight={setHighlighted} />
+        <DrawReveal
+          raffle={raffle}
+          animate={animateReveal}
+          onHighlight={setHighlighted}
+          onFinished={() => setAnimateReveal(false)}
+        />
       )}
 
       {!isDrawn && (
@@ -287,6 +292,7 @@ export function RafflePage({ raffleId }: RafflePageProps) {
         tickets={tickets}
         highlighted={highlighted}
         selected={selected}
+        myAlias={alias.trim()}
         eliminated={isDrawn && !animateReveal ? raffle.eliminated : []}
         winner={isDrawn && !animateReveal ? raffle.winner_number : null}
         disabled={isDrawn}
