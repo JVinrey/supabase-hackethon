@@ -22,5 +22,15 @@ Built for a Supabase hackathon. Supabase is the whole backend.
 ## Run it
 
 1. Create a Supabase project and run `supabase/schema.sql` in the SQL Editor.
-2. Copy `.env.example` to `.env.local` and fill in the project URL and anon key.
+2. Create `.env.local` with the project URL and anon key (Project Settings → API):
+
+   ```
+   VITE_SUPABASE_URL=https://xxxx.supabase.co
+   VITE_SUPABASE_ANON_KEY=eyJ...
+   ```
+
 3. `pnpm install && pnpm dev`
+
+## Deploy
+
+Static Vite build (`pnpm build` → `dist/`). On Vercel: import the repo, framework "Vite", and add the two `VITE_*` variables above as environment variables. Hash routing means no rewrite rules are needed.
